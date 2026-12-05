@@ -1,3 +1,4 @@
+
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'maven-publish'
@@ -5,6 +6,7 @@ plugins {
 
 def buildNumberFile = file("gradle.properties")
 def buildNumberPattern = ~/(?m)^build_number=(\d+)\s*$/
+
 def requestedBuildTasks = [
         "build",
         "assemble",
@@ -33,16 +35,16 @@ def requestedBuildTasks = [
         "jarMc26_3"
 ]
 
-def shouldBumpBuildNumber = !project.hasProperty("noBuildNumberBump") && gradle.startParameter.taskNames.any { taskName ->
-    requestedBuildTasks.contains(taskName.tokenize(":").last())
-}
+def shouldBumpBuildNumber = !project.hasProperty("noBuildNumberBump") &&
+        gradle.startParameter.taskNames.any { taskName ->
+            requestedBuildTasks.contains(taskName.tokenize(":").last())
+        }
 
 def readBuildNumber = {
     def matcher = buildNumberPattern.matcher(buildNumberFile.getText("UTF-8"))
     if (!matcher.find()) {
         throw new GradleException("Missing build_number in gradle.properties")
     }
-
     return matcher.group(1).toInteger()
 }
 
@@ -59,21 +61,54 @@ if (shouldBumpBuildNumber && !gradle.startParameter.projectProperties.containsKe
 }
 
 def gtpLoomTarget = (project.findProperty("gtpLoomTarget") ?: "26.3").toString()
+
 def loomTargetConfigs = [
-        "1.20.1": [sourceDir: "mc1_20_1", instanceName: "1.20.1", javaVersion: 17, mappingSuffix: "1_20_1", loaderVersion: "0.16.9", fabricApiVersion: "0.92.2+1.20.1"],
-        "1.21.1": [sourceDir: "mc1_21_1", instanceName: "1.21.1", javaVersion: 21, mappingSuffix: "1_21_1", loaderVersion: "0.18.4", fabricApiVersion: "0.116.12+1.21.1"],
-        "1.21.11": [sourceDir: "mc1_21_11", instanceName: "1.21.11", javaVersion: 21, mappingSuffix: "1_21_11", loaderVersion: "0.18.4", fabricApiVersion: "0.141.3+1.21.11"],
-        "26.3": [sourceDir: "mc26_3", instanceName: "26.3", javaVersion: 25, loaderVersion: project.loader_version, fabricApiVersion: project.fabric_api_version]
+        "1.20.1": [
+                sourceDir: "mc1_20_1",
+                instanceName: "1.20.1",
+                javaVersion: 17,
+                mappingSuffix: "1_20_1",
+                loaderVersion: "0.16.9",
+                fabricApiVersion: "0.92.2+1.20.1"
+        ],
+        "1.21.1": [
+                sourceDir: "mc1_21_1",
+                instanceName: "1.21.1",
+                javaVersion: 21,
+                mappingSuffix: "1_21_1",
+                loaderVersion: "0.18.4",
+                fabricApiVersion: "0.116.12+1.21.1"
+        ],
+        "1.21.11": [
+                sourceDir: "mc1_21_11",
+                instanceName: "1.21.11",
+                javaVersion: 21,
+                mappingSuffix: "1_21_11",
+                loaderVersion: "0.18.4",
+                fabricApiVersion: "0.141.3+1.21.11"
+        ],
+        "26.3": [
+                sourceDir: "mc26_3",
+                instanceName: "26.3",
+                javaVersion: 25,
+                loaderVersion: project.loader_version,
+                fabricApiVersion: project.fabric_api_version
+        ]
 ]
+
 def activeLoomConfig = loomTargetConfigs.get(gtpLoomTarget)
 if (activeLoomConfig == null) {
-    throw new GradleException("Unknown Loom target '${gtpLoomTarget}'. Known targets: ${loomTargetConfigs.keySet().join(', ')}")
+    throw new GradleException(
+            "Unknown Loom target '${gtpLoomTarget}'. Known targets: ${loomTargetConfigs.keySet().join(', ')}"
+    )
 }
+
 def activeMinecraftVersion = gtpLoomTarget
 def activeLoomJavaVersion = activeLoomConfig.javaVersion as int
 def activeLoaderVersion = activeLoomConfig.loaderVersion.toString()
 def activeFabricApiVersion = activeLoomConfig.fabricApiVersion.toString()
 def resolvedModVersion = "build${gradle.startParameter.projectProperties.getOrDefault("build_number", buildNumber.toString())}"
+
 version = "${activeMinecraftVersion}-${resolvedModVersion}"
 group = project.maven_group
 
@@ -83,20 +118,43 @@ base {
 
 repositories {
     mavenCentral()
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${activeMinecraftVersion}"
+
     if (activeLoomConfig.mappingSuffix != null) {
-        def localMainMappingsJar = file("${System.getProperty("user.home")}/.gradle/caches/fabric-loom/${activeMinecraftVersion}/loom.mappings.${activeLoomConfig.mappingSuffix}.layered+hash.2198-v2/mappings.jar")
+        def localMainMappingsJar = file(
+                "${System.getProperty("user.home")}/.gradle/caches/fabric-loom/${activeMinecraftVersion}/loom.mappings.${activeLoomConfig.mappingSuffix}.layered+hash.2198-v2/mappings.jar"
+        )
         mappings(localMainMappingsJar.isFile() ? files(localMainMappingsJar) : loom.officialMojangMappings())
     }
+
     if (activeLoomConfig.mappingSuffix == null) {
         implementation "net.fabricmc:fabric-loader:${activeLoaderVersion}"
         implementation "net.fabricmc.fabric-api:fabric-api:${activeFabricApiVersion}"
     } else {
         modImplementation "net.fabricmc:fabric-loader:${activeLoaderVersion}"
         modImplementation "net.fabricmc.fabric-api:fabric-api:${activeFabricApiVersion}"
+    }
+
+    // Dependências de compilação para Minecraft 26.3.
+    // Não são incluídas no JAR final.
+    if (activeMinecraftVersion == "26.3") {
+        compileOnly "maven.modrinth:AANobbMI:tFcTKXDx"
+        compileOnly "maven.modrinth:mOgUt4GM:Gu63yAGP"
     }
 }
 
@@ -106,10 +164,13 @@ sourceSets {
         resources.srcDirs = ["src/${activeLoomConfig.sourceDir}/resources"]
     }
 }
+
 def prismRoot = file("${System.getenv("APPDATA")}/PrismLauncher")
+
 def prismLibraries = fileTree("${prismRoot}/libraries") {
     include "**/*.jar"
 }
+
 def minecraftTargets = [
         [minecraftVersion: "1.20.1", taskSuffix: "1_20_1", instanceName: "1.20.1", sourceDir: "mc1_20_1", loaderVersion: "0.16.9", javaVersion: 17, includeInAggregates: false],
         [minecraftVersion: "1.21.1", taskSuffix: "1_21_1", instanceName: "1.21.1", sourceDir: "mc1_21_1", loaderVersion: "0.18.4", javaVersion: 21, includeInAggregates: false],
@@ -153,9 +214,11 @@ def findFabricApiJar = { String instanceName ->
         if (!modDir.isDirectory()) {
             continue
         }
+
         def jars = fileTree(modDir) {
             include "fabric-api*.jar"
         }.files.toList().sort { it.name }
+
         if (!jars.isEmpty()) {
             return jars.last()
         }
@@ -169,6 +232,7 @@ def findOptionalModJar = { String instanceName, String pattern ->
     if (!modDir.isDirectory()) {
         return null
     }
+
     def jars = fileTree(modDir) {
         include pattern
     }.files.toList().sort { it.name }
@@ -200,7 +264,8 @@ def findOptionalTargetModJar = { target, String pattern ->
 
 def mainOptionalTarget = [instanceName: activeLoomConfig.instanceName]
 def optionalCompileConfiguration = activeLoomConfig.mappingSuffix == null ? "compileOnly" : "modCompileOnly"
-if (activeLoomConfig.sourceDir in ["mc1_21_11", "mc26_3"]) {
+
+if (activeLoomConfig.sourceDir == "mc1_21_11") {
     dependencies {
         add(optionalCompileConfiguration, files({
             def jar = findOptionalTargetModJar(mainOptionalTarget, "sodium*.jar*")
@@ -210,56 +275,69 @@ if (activeLoomConfig.sourceDir in ["mc1_21_11", "mc26_3"]) {
 }
 
 dependencies {
-    add(optionalCompileConfiguration, files({
-        def jar = findOptionalTargetModJar(mainOptionalTarget, "modmenu*.jar*")
-        return jar == null ? [] : [jar]
-    }))
+    if (activeMinecraftVersion != "26.3") {
+        add(optionalCompileConfiguration, files({
+            def jar = findOptionalTargetModJar(mainOptionalTarget, "modmenu*.jar*")
+            return jar == null ? [] : [jar]
+        }))
+    }
 
     add(optionalCompileConfiguration, files({
         def jar = findOptionalTargetModJar(mainOptionalTarget, "waystones*.jar*")
         return jar == null ? [] : [jar]
     }))
+
     add(optionalCompileConfiguration, files({
         def jar = findOptionalTargetModJar(mainOptionalTarget, "balm*.jar*")
         return jar == null ? [] : [jar]
     }))
 }
+
 def hasFabricApiJar = { String instanceName ->
     for (def candidate : fabricApiSearchInstances(instanceName)) {
         def modDir = file("${prismRoot}/instances/${candidate}/minecraft/mods")
         if (!modDir.isDirectory()) {
             continue
         }
+
         if (!fileTree(modDir) {
             include "fabric-api*.jar"
         }.files.isEmpty()) {
             return true
         }
     }
+
     return false
 }
 
 def isTargetAvailable = { target ->
     def minecraftClientJar = file("${prismRoot}/libraries/com/mojang/minecraft/${target.minecraftVersion}/minecraft-${target.minecraftVersion}-client.jar")
     def fabricLoaderJar = file("${prismRoot}/libraries/net/fabricmc/fabric-loader/${target.loaderVersion}/fabric-loader-${target.loaderVersion}.jar")
-    return (minecraftClientJar.isFile() || findNamedMinecraftJar(target.minecraftVersion) != null) && fabricLoaderJar.isFile() && hasFabricApiJar(target.instanceName)
+
+    return (minecraftClientJar.isFile() || findNamedMinecraftJar(target.minecraftVersion) != null) &&
+            fabricLoaderJar.isFile() &&
+            hasFabricApiJar(target.instanceName)
 }
 
 def versionedJarTasks = []
 def availableJarTasks = []
 def mc26JarTasks = []
+
 minecraftTargets.each { target ->
     def minecraftVersion = target.minecraftVersion
     def taskSuffix = target.taskSuffix
     def sourceDir = target.sourceDir
     def targetLoaderVersion = target.loaderVersion
     def targetJavaVersion = target.javaVersion as int
+
     def minecraftClientJar = file("${prismRoot}/libraries/com/mojang/minecraft/${minecraftVersion}/minecraft-${minecraftVersion}-client.jar")
     def namedMinecraftJar = findNamedMinecraftJar(minecraftVersion)
     def fabricLoaderJar = file("${prismRoot}/libraries/net/fabricmc/fabric-loader/${targetLoaderVersion}/fabric-loader-${targetLoaderVersion}.jar")
+
     def extractedFabricApiDir = layout.buildDirectory.dir("mc/${minecraftVersion}/fabric-api")
     def classesDir = layout.buildDirectory.dir("classes/java/mc/${minecraftVersion}")
     def resourcesDir = layout.buildDirectory.dir("resources/mc/${minecraftVersion}")
+
     def targetVersion = "${minecraftVersion}-${resolvedModVersion}"
     def mixinCompatibilityLevel = "JAVA_${targetJavaVersion}"
 
@@ -276,10 +354,13 @@ minecraftTargets.each { target ->
 
     def compileTask = tasks.register("compileMc${taskSuffix}Java", JavaCompile) {
         dependsOn extractFabricApiTask
+
         source = fileTree("src/${sourceDir}/java") {
             include "**/*.java"
         }
+
         destinationDirectory = classesDir
+
         classpath = files(namedMinecraftJar == null ? minecraftClientJar : namedMinecraftJar, fabricLoaderJar) +
                 files({ findFabricApiJar(target.instanceName) }) +
                 files({
@@ -307,15 +388,16 @@ minecraftTargets.each { target ->
                     include "balm*.jar*"
                     include "shogi*.jar*"
                 } +
-                fileTree(extractedFabricApiDir) {
-                    include "*.jar"
-                } +
+                files(extractedFabricApiDir) +
                 prismLibraries
+
         javaCompiler = javaToolchains.compilerFor {
             languageVersion = JavaLanguageVersion.of(25)
         }
+
         options.release = targetJavaVersion
         options.encoding = "UTF-8"
+
         doFirst {
             if (namedMinecraftJar == null && !minecraftClientJar.isFile()) {
                 throw new GradleException("Missing Minecraft client jar: ${minecraftClientJar}")
@@ -328,11 +410,13 @@ minecraftTargets.each { target ->
 
     def processResourcesTask = tasks.register("processMc${taskSuffix}Resources", Copy) {
         duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
+
         inputs.property "version", targetVersion
         inputs.property "minecraft_version", minecraftVersion
         inputs.property "loader_version", targetLoaderVersion
         inputs.property "java_version", targetJavaVersion
         inputs.property "mixin_compatibility_level", mixinCompatibilityLevel
+
         filteringCharset "UTF-8"
 
         from("src/${sourceDir}/resources") {
@@ -345,6 +429,7 @@ minecraftTargets.each { target ->
                         "mixin_compatibility_level": mixinCompatibilityLevel
                 )
             }
+
             filesMatching("gtalike_teleport.mixins.json") {
                 expand(
                         "version": targetVersion,
@@ -355,19 +440,24 @@ minecraftTargets.each { target ->
                 )
             }
         }
+
         from("src/main/resources/assets") {
             into "assets"
         }
+
         into resourcesDir
     }
 
     def jarTask = tasks.register("jarMc${taskSuffix}", Jar) {
         dependsOn compileTask, processResourcesTask
+
         archiveBaseName.set(project.archives_base_name)
         archiveVersion.set(targetVersion)
         destinationDirectory.set(layout.buildDirectory.dir("libs"))
+
         from(classesDir)
         from(resourcesDir)
+
         from("LICENSE") {
             rename { "${it}_${project.base.archivesName.get()}" }
         }
@@ -380,9 +470,11 @@ minecraftTargets.each { target ->
     }
 
     versionedJarTasks.add(jarTask)
+
     if (target.includeInAggregates && isTargetAvailable(target)) {
         availableJarTasks.add(jarTask)
     }
+
     if (target.includeInAggregates && minecraftVersion.startsWith("26.")) {
         mc26JarTasks.add(jarTask)
     }
@@ -399,6 +491,7 @@ tasks.register("buildMc1_21_11") {
     description = "Builds Grand Teleport for Minecraft 1.21.11 through the main Loom source set."
     dependsOn tasks.named("remapJar")
 }
+
 tasks.register("buildMcAll") {
     group = "build"
     description = "Builds Grand Teleport for every configured Minecraft target. Missing local instances will fail this task."
@@ -423,11 +516,13 @@ tasks.named("build") {
 
 processResources {
     duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
+
     inputs.property "version", project.version
     inputs.property "minecraft_version", activeMinecraftVersion
     inputs.property "loader_version", activeLoaderVersion
     inputs.property "java_version", activeLoomJavaVersion
     inputs.property "mixin_compatibility_level", "JAVA_${activeLoomJavaVersion}"
+
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
@@ -439,6 +534,7 @@ processResources {
                 "mixin_compatibility_level": "JAVA_${activeLoomJavaVersion}"
         )
     }
+
     filesMatching("gtalike_teleport.mixins.json") {
         expand(
                 "version": project.version,
@@ -448,6 +544,7 @@ processResources {
                 "mixin_compatibility_level": "JAVA_${activeLoomJavaVersion}"
         )
     }
+
     from("src/main/resources/assets") {
         into "assets"
     }
@@ -479,14 +576,3 @@ publishing {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-

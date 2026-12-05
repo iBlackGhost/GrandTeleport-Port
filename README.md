@@ -14,8 +14,8 @@ This is an unofficial, independent port and is not affiliated with or endorsed b
 
 This port retains the original Grand Teleport licensing terms.
 
-Source code and documentation are licensed under the MIT License, except
-for bundled custom sound effects, which are subject to separate restrictions.
+Source code and documentation are licensed under the MIT License.
+Bundled custom sound effects are not covered by the MIT License and remain subject to separate restrictions. They must not be extracted, redistributed, sold, sublicensed, or reused separately.
 
 See [LICENSE](LICENSE) for full details.
 

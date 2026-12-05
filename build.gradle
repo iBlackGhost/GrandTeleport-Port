@@ -4,60 +4,10 @@ plugins {
     id 'maven-publish'
 }
 
-def buildNumberFile = file("gradle.properties")
-def buildNumberPattern = ~/(?m)^build_number=(\d+)\s*$/
+def buildNumber = project.findProperty("build_number")?.toString()
 
-def requestedBuildTasks = [
-        "build",
-        "assemble",
-        "jar",
-        "remapJar",
-        "publish",
-        "publishToMavenLocal",
-        "buildMcAll",
-        "buildMcAvailable",
-        "buildMc26All",
-        "buildMc1_20_1",
-        "buildMc1_21_1",
-        "buildMc1_21_11",
-        "buildMc26_1",
-        "buildMc26_1_1",
-        "buildMc26_1_2",
-        "buildMc26_2",
-        "buildMc26_3",
-        "jarMc1_20_1",
-        "jarMc1_21_1",
-        "jarMc1_21_11",
-        "jarMc26_1",
-        "jarMc26_1_1",
-        "jarMc26_1_2",
-        "jarMc26_2",
-        "jarMc26_3"
-]
-
-def shouldBumpBuildNumber = !project.hasProperty("noBuildNumberBump") &&
-        gradle.startParameter.taskNames.any { taskName ->
-            requestedBuildTasks.contains(taskName.tokenize(":").last())
-        }
-
-def readBuildNumber = {
-    def matcher = buildNumberPattern.matcher(buildNumberFile.getText("UTF-8"))
-    if (!matcher.find()) {
-        throw new GradleException("Missing build_number in gradle.properties")
-    }
-    return matcher.group(1).toInteger()
-}
-
-def writeBuildNumber = { int buildNumber ->
-    def text = buildNumberFile.getText("UTF-8")
-    text = buildNumberPattern.matcher(text).replaceFirst("build_number=${buildNumber}")
-    buildNumberFile.setText(text, "UTF-8")
-}
-
-def buildNumber = readBuildNumber()
-if (shouldBumpBuildNumber && !gradle.startParameter.projectProperties.containsKey("build_number")) {
-    buildNumber += 1
-    writeBuildNumber(buildNumber)
+if (buildNumber == null || buildNumber.trim().isEmpty()) {
+    throw new GradleException("Missing build_number in gradle.properties")
 }
 
 def gtpLoomTarget = (project.findProperty("gtpLoomTarget") ?: "26.3").toString()
@@ -107,7 +57,7 @@ def activeMinecraftVersion = gtpLoomTarget
 def activeLoomJavaVersion = activeLoomConfig.javaVersion as int
 def activeLoaderVersion = activeLoomConfig.loaderVersion.toString()
 def activeFabricApiVersion = activeLoomConfig.fabricApiVersion.toString()
-def resolvedModVersion = "build${gradle.startParameter.projectProperties.getOrDefault("build_number", buildNumber.toString())}"
+def resolvedModVersion = "build${gradle.startParameter.projectProperties.getOrDefault("build_number", buildNumber)}"
 
 version = "${activeMinecraftVersion}-${resolvedModVersion}"
 group = project.maven_group

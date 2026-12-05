@@ -19,6 +19,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 
 public final class TeleportTransitionController {
     private static final int EXIT_BODY_TICKS = 12;
@@ -91,6 +94,10 @@ public final class TeleportTransitionController {
     private static int lastVisibilitySectionX = Integer.MIN_VALUE;
     private static int lastVisibilitySectionY = Integer.MIN_VALUE;
     private static int lastVisibilitySectionZ = Integer.MIN_VALUE;
+    private static final Map<SectionPosition, Float> fallbackTerrainVisibilityCache = new HashMap<>();
+    private static int fallbackTerrainVisibilityCacheTick = Integer.MIN_VALUE;
+    private static Vec3 fallbackTerrainVisibilityCacheStart;
+    private static Vec3 fallbackTerrainVisibilityCacheTarget;
     private static FadingTravelSound activeTravelSound;
 
     private TeleportTransitionController() {
@@ -166,6 +173,7 @@ public final class TeleportTransitionController {
         hudSuppressed = false;
         previousHardCutCullingActive = false;
         resetVisibilityRefreshState();
+        resetFallbackTerrainVisibilityCache();
 
         Screen currentScreen = client.gui == null ? null : client.gui.screen();
         if (currentScreen != null) {
@@ -375,6 +383,10 @@ public final class TeleportTransitionController {
 
         lastVisibilitySectionX = sectionX;
         lastVisibilitySectionZ = sectionZ;
+        if (shouldPreferVoxyOnlyTerrain() || shouldPreferDistantHorizonsOnlyTerrain()) {
+            return;
+        }
+
         refreshLevelRenderer(client);
         SodiumCompat.scheduleTerrainUpdate();
     }
@@ -461,6 +473,23 @@ public final class TeleportTransitionController {
             return 1.0F;
         }
 
+        // The visibility sweep uses integer ticks and fixed endpoints, so its section values stay unchanged for this tick.
+        Vec3 targetFeet = getBestTargetFeet();
+        if (fallbackTerrainVisibilityCacheTick != ticks
+                || !Objects.equals(fallbackTerrainVisibilityCacheStart, startFeet)
+                || !Objects.equals(fallbackTerrainVisibilityCacheTarget, targetFeet)) {
+            fallbackTerrainVisibilityCache.clear();
+            fallbackTerrainVisibilityCacheTick = ticks;
+            fallbackTerrainVisibilityCacheStart = startFeet;
+            fallbackTerrainVisibilityCacheTarget = targetFeet;
+        }
+
+        SectionPosition sectionPosition = new SectionPosition(centerX, centerZ);
+        Float cachedVisibility = fallbackTerrainVisibilityCache.get(sectionPosition);
+        if (cachedVisibility != null) {
+            return cachedVisibility;
+        }
+
         float frameTick = ticks;
         int fadeOutStart = getVanillaTerrainFadeOutStartTick();
         int fadeOutEnd = getVanillaTerrainFadeOutEndTick();
@@ -468,22 +497,27 @@ public final class TeleportTransitionController {
         int fadeInEnd = getVanillaTerrainFadeInEndTick();
 
         if (frameTick >= fadeOutEnd && frameTick < fadeInStart) {
-            return 0.0F;
+            return cacheFallbackTerrainVisibility(sectionPosition, 0.0F);
         }
 
         if (frameTick >= fadeOutStart && frameTick < fadeOutEnd) {
             float progress = smoothStep((frameTick - fadeOutStart) / FALLBACK_TERRAIN_SWEEP_TICKS);
-            float threshold = 1.0F - getDistanceOrderTowardPoint(centerX, centerZ, startFeet, getBestTargetFeet());
-            return 1.0F - smoothStep((progress - threshold) / FALLBACK_TERRAIN_SWEEP_BAND);
+            float threshold = 1.0F - getDistanceOrderTowardPoint(centerX, centerZ, startFeet, targetFeet);
+            return cacheFallbackTerrainVisibility(sectionPosition, 1.0F - smoothStep((progress - threshold) / FALLBACK_TERRAIN_SWEEP_BAND));
         }
 
         if (frameTick >= fadeInStart && frameTick < fadeInEnd) {
             float progress = smoothStep((frameTick - fadeInStart) / FALLBACK_TERRAIN_SWEEP_TICKS);
-            float threshold = getDistanceOrderTowardPoint(centerX, centerZ, getBestTargetFeet(), startFeet);
-            return smoothStep((progress - threshold) / FALLBACK_TERRAIN_SWEEP_BAND);
+            float threshold = getDistanceOrderTowardPoint(centerX, centerZ, targetFeet, startFeet);
+            return cacheFallbackTerrainVisibility(sectionPosition, smoothStep((progress - threshold) / FALLBACK_TERRAIN_SWEEP_BAND));
         }
 
-        return 1.0F;
+        return cacheFallbackTerrainVisibility(sectionPosition, 1.0F);
+    }
+
+    private static float cacheFallbackTerrainVisibility(SectionPosition sectionPosition, float visibility) {
+        fallbackTerrainVisibilityCache.put(sectionPosition, visibility);
+        return visibility;
     }
 
     public static float getShaderScreenMaskSectionOpacity(double centerX, double centerY, double centerZ) {
@@ -1424,6 +1458,14 @@ public final class TeleportTransitionController {
         previousHardCutCullingActive = false;
         skipTravel = false;
         resetVisibilityRefreshState();
+        resetFallbackTerrainVisibilityCache();
+    }
+
+    private static void resetFallbackTerrainVisibilityCache() {
+        fallbackTerrainVisibilityCache.clear();
+        fallbackTerrainVisibilityCacheTick = Integer.MIN_VALUE;
+        fallbackTerrainVisibilityCacheStart = null;
+        fallbackTerrainVisibilityCacheTarget = null;
     }
 
     private static void resetVisibilityRefreshState() {
@@ -1470,5 +1512,8 @@ public final class TeleportTransitionController {
     }
 
     public record CameraFrame(Vec3 pos, float yaw, float pitch) {
+    }
+
+    private record SectionPosition(double x, double z) {
     }
 }

@@ -1,125 +1,93 @@
-# Grand Teleport
+# GrandTeleport — Unofficial Minecraft 26.3 Fabric Port
 
-Grand Teleport adds a GTA-style cinematic camera transition to Minecraft
-teleports.
+This repository contains an unofficial port of GrandTeleport for Minecraft 26.3.
 
-When a teleport starts, the camera leaves the player, pulls up through several
-zoom stages, moves across the world when possible, and then returns to the
-player near the destination. The original teleport is still handled by
-Minecraft, the server, or the other mod that started it. Grand Teleport adds
-the cinematic transition around it.
+**Original author:** [hookuru](https://github.com/hookuru)
 
-## Supported versions
+**Original project:** [GrandTeleport](https://github.com/hookuru/GrandTeleport)
 
-This repository contains version-specific source sets for:
+This is an unofficial, independent port and is not affiliated with or endorsed by the original author. It is provided as-is.
 
-- Minecraft 1.20.1
-- Minecraft 1.21.1
-- Minecraft 1.21.11
-- Minecraft 26.1
-- Minecraft 26.1.1
-- Minecraft 26.1.2
-- Minecraft 26.2
-- Minecraft 26.3
+---
 
-## Main features
+## License
 
-- GTA-style pull-out, overhead travel, and pull-in camera transition.
-- Configurable zoom-stage camera heights.
-- Separate zoom-stage settings for the Overworld, the Nether, and the End.
-- Optional player input blocking during the transition.
-- Optional cross-dimension camera travel.
-- Minecraft sound mode and Grand Teleport custom sound mode.
-- ModMenu configuration screen.
-- Client commands using both `/gtp` and `/grandtp`.
+This port retains the original Grand Teleport licensing terms.
 
-## Supported teleport sources
+Source code and documentation are licensed under the MIT License, except
+for bundled custom sound effects, which are subject to separate restrictions.
 
-Grand Teleport can react to common teleport commands such as:
+See [LICENSE](LICENSE) for full details.
 
-- `/tp`
-- `/teleport`
-- `/minecraft:tp`
-- `/minecraft:teleport`
-- `/execute ... run tp ...`
-- `/execute ... run teleport ...`
+---
 
-Depending on the Minecraft version and installed mods, Grand Teleport also
-supports several mod or server-assisted teleport flows, including JourneyMap
-teleports, Waystones teleports, Warp Plate teleports, command blocks, and other
-player-targeted teleports.
+## Download
 
-For multiplayer server-side teleport sources, Grand Teleport may also need to
-be installed on the server.
+Pre-built versions are available in the [Releases](../../releases) section.
 
-## Commands
+Download the JAR matching your Minecraft version and Fabric installation.
 
-- `/gtp on` or `/grandtp on` - enable the transition.
-- `/gtp off` or `/grandtp off` - disable the transition.
-- `/gtp status` or `/grandtp status` - show the current status.
-- `/gtp player_freeze on` or `/grandtp player_freeze on` - block movement and
-  camera input during the transition.
-- `/gtp player_freeze off` or `/grandtp player_freeze off` - allow movement
-  during the transition.
-- `/gtp player_freeze status` or `/grandtp player_freeze status` - show the
-  player-freeze status.
+Do not install the original mod and this port together in the same instance.
 
-Settings are also available from the ModMenu configuration screen.
+## Building
 
-## Recommended companion mods
+Requirements:
+- Java version compatible with the selected Minecraft target.
+- Fabric development environment.
 
-Grand Teleport feels best when the camera can see distant terrain during the
-transition. Voxy and Distant Horizons are recommended if your PC can run them
-comfortably.
-
-These mods are optional. Grand Teleport works without them, but the transition
-is more impressive when long-distance terrain is visible.
-
-## Sodium compatibility notes
-
-Sodium compatibility is version-sensitive because Sodium's internal renderer
-changes between Minecraft versions.
-
-The following versions have been the most stable in testing:
-
-- Minecraft 1.21.11: Sodium `0.8.0` to `0.8.12`
-- Minecraft 26.1.x: Sodium `0.8.9` to `0.8.12`
-- Minecraft 26.2: Sodium `0.9.0`
-
-These are tested recommendations, not a guarantee that other versions cannot
-work. If the transition flickers or chunks appear abruptly, try changing Sodium
-versions or checking Sodium's chunk fade settings.
-
-## Build
+To build on Windows:
 
 ```powershell
 .\gradlew.bat build
 ```
 
-Generated jars are written with the Minecraft version and build number, for
-example:
+On Linux/macOS:
 
-- `build/libs/grand-teleport-1.20.1-buildN.jar`
-- `build/libs/grand-teleport-1.21.1-buildN.jar`
-- `build/libs/grand-teleport-1.21.11-buildN.jar`
-- `build/libs/grand-teleport-26.1-buildN.jar`
-- `build/libs/grand-teleport-26.1.1-buildN.jar`
-- `build/libs/grand-teleport-26.1.2-buildN.jar`
-- `build/libs/grand-teleport-26.2-buildN.jar`
-- `build/libs/grand-teleport-26.3-buildN.jar`
+```bash
+./gradlew build
+```
 
-## License
+Generated JAR files can be found in:
 
-Grand Teleport source code and documentation are licensed under the MIT License,
-except where otherwise noted.
+```text
+build/libs/
+```
 
-Bundled Grand Teleport custom sound effects are not licensed under MIT. They are
-edited audio assets created from sounds licensed from ZapSplat under a paid
-Premium plan, and are included only for use as part of Grand Teleport.
+The build number is configured manually through `build_number` in `gradle.properties`.
 
-Do not extract, redistribute, sell, sublicense, or reuse the bundled custom
-sound files separately.
+---
 
-## Credits
+## Troubleshooting
 
-This mod was coded with Codex, and playtesting and supervision were handled by hookuru_.
+If you encounter problems:
+
+- Check that Fabric Loader and Fabric API are installed and compatible.
+- For rendering issues, check compatibility with Sodium and other rendering mods.
+
+### Build runs out of memory
+
+If the build fails with errors such as `OutOfMemoryError` or `Java heap space`, try increasing the Java heap allocation.
+
+**Windows (Command Prompt):**
+```cmd
+set _JAVA_OPTIONS=-Xmx4G
+gradlew.bat build
+```
+
+**Windows (PowerShell):**
+```powershell
+$env:_JAVA_OPTIONS="-Xmx4G"
+.\gradlew.bat build
+```
+
+**Linux / macOS:**
+```bash
+export _JAVA_OPTIONS="-Xmx4G"
+./gradlew build
+```
+
+If the issue persists and your system has enough available RAM, try increasing the allocation to `-Xmx8G`.
+
+These settings apply only to the current terminal session.
+
+For issues related to the original mod's functionality, consult the [original repository](https://github.com/hookuru/GrandTeleport).

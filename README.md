@@ -52,8 +52,7 @@ Generated JAR files can be found in:
 ```text
 build/libs/
 ```
-
-The build number is configured manually through `build_number` in `gradle.properties`.
+Choose the regular `.jar` file (not the `-sources` or `-dev` variants) and place it in your Minecraft instance's `mods` folder.
 
 ---
 

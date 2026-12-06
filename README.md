@@ -2,7 +2,7 @@
 
 This repository contains an unofficial port of GrandTeleport for Minecraft 26.3.
 
-**Original author:** [hookuru](https://github.com/hookuru)
+**Original credits:** The original mod was coded with Codex, with playtesting and supervision by [hookuru_](https://github.com/hookuru).
 
 **Original project:** [GrandTeleport](https://github.com/hookuru/GrandTeleport)
 
